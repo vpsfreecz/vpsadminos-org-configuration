@@ -93,7 +93,9 @@ in
       # (including runner labels) while systemd reaps leftover VM processes.
       ExecStart = lib.mkForce "${config.services.github-runners.runner.package}/bin/Runner.Listener run --startuptype service --once";
       ExecStartPre = lib.mkBefore [
-        "${pkgs.bash}/bin/bash ${./gh-runner/check-cgroup.bash} %n"
+        # The stock token-preparation step creates .current-token later, so
+        # this first check must run outside its required mount namespace.
+        "+${pkgs.bash}/bin/bash ${./gh-runner/check-cgroup.bash} %n"
       ];
       Restart = lib.mkForce "always";
       RestartSec = "5s";

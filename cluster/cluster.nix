@@ -8,6 +8,7 @@
   ./org.vpsadminos/int.gh-runner3/module.nix
   ./org.vpsadminos/int.gh-runner4/module.nix
   ./org.vpsadminos/int.gh-runner5/module.nix
+  ./org.vpsadminos/int.gh-runner6/module.nix
   ./org.vpsadminos/int.images/module.nix
   ./org.vpsadminos/int.iso/module.nix
   ./org.vpsadminos/int.www/module.nix

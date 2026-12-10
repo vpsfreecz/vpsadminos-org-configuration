@@ -156,11 +156,11 @@
     },
     "nixpkgsContainerStable": {
       "locked": {
-        "lastModified": 1796465000,
-        "narHash": "sha256-XLk/3XG8HewsCup96zvoSelliDgIY5J/uQJTBHFRLLk=",
+        "lastModified": 1796759870,
+        "narHash": "sha256-VOpY2+ZkjM73wWLzA8h/wH6K6oCNd0xkPz/pTEQ4uPE=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "c8885d2a398f53541d10ffc942829889bb43c941",
+        "rev": "4d32be5ef474bfdd57d7074c70e61e1f029b62af",
         "type": "github"
       },
       "original": {
@@ -325,11 +325,11 @@
         "ruby-lxc": "ruby-lxc_2"
       },
       "locked": {
-        "lastModified": 1796832564,
-        "narHash": "sha256-SAEGPyDmLaiFPGiemK3YFjmmHE+ZhjEJnqpiKJNo+F8=",
+        "lastModified": 1796922600,
+        "narHash": "sha256-NE74iRmzQfiAaw8BuetXyUcF6eVl+5kn2ZWoOILE1co=",
         "owner": "vpsfreecz",
         "repo": "vpsadminos",
-        "rev": "f07dfccace52119c46da1981bddf4d8777692a1c",
+        "rev": "ddd301fc2c87263675d8ca02fb760d25e6618625",
         "type": "github"
       },
       "original": {

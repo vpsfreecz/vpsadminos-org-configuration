@@ -45,6 +45,8 @@ in
 
   services.nix-serve = {
     enable = true;
+    # nix-serve requires Perl bindings, which Nix 2.34 still provides.
+    package = pkgs.nix-serve.override { nix = pkgs.nixVersions.nix_2_34; };
     secretKeyFile = "/private/nix-serve/cache-priv-key.pem";
     port = config.serviceDefinitions.nix-serve.port;
   };

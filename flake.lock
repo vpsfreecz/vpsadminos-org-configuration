@@ -342,11 +342,11 @@
         "ruby-lxc": "ruby-lxc_2"
       },
       "locked": {
-        "lastModified": 1797095621,
-        "narHash": "sha256-TB7mI603vyY7Z8fcfQaFdoNTNeZc8phJM0gEMIvcsIE=",
+        "lastModified": 1797114976,
+        "narHash": "sha256-JvgqigMWt6kMPM+rYrTRURWOVg8T6D7qxNI80DIstoM=",
         "owner": "vpsfreecz",
         "repo": "vpsadminos",
-        "rev": "c421d5ec44b6ca3192d3fa436fbfbe075bf485e4",
+        "rev": "9f346619aa60a4fb2f5c10ceae2c8acae5a4d5d2",
         "type": "github"
       },
       "original": {

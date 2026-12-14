@@ -1,46 +1,43 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-lock_file=$1
-active_file=$2
-runner_user=$3
-gc_command=$4
-store=$5
-threshold=$6
+store=$1
+threshold=$2
+gc_command=$3
 
-if [[ ! "$threshold" =~ ^[0-9]+$ ]] || ((threshold > 100)); then
-  echo "Invalid Nix store usage threshold: $threshold" >&2
+if [[ ! $threshold =~ ^([1-9]?[0-9]|100)$ ]]; then
+  echo "Invalid Nix store usage threshold $threshold" >&2
   exit 1
 fi
 
-exec 9>"$lock_file"
-flock 9
-
-if [[ -e "$active_file" ]]; then
-  if pgrep -u "$runner_user" -f '(^|/)Runner\.Worker( |$)' >/dev/null; then
-    echo "A GitHub runner job is active; skipping Nix garbage collection"
-    exit 0
+measure_usage() {
+  local blocks total free
+  blocks=$(stat -f -c '%b %f' "$store")
+  if [[ ! $blocks =~ ^([1-9][0-9]*)\ ([0-9]+)$ ]]; then
+    echo "Cannot determine filesystem usage for $store" >&2
+    exit 1
   fi
+  total=${BASH_REMATCH[1]}
+  free=${BASH_REMATCH[2]}
+  if ((free > total)); then
+    echo "Invalid free block count for $store" >&2
+    exit 1
+  fi
+  usage=$(((total - free) * 100 / total))
+}
 
-  echo "Removing stale GitHub runner job marker: $active_file"
-  rm -f -- "$active_file"
-fi
-
-blocks_total=$(stat -f -c '%b' "$store")
-blocks_free=$(stat -f -c '%f' "$store")
-
-if ((blocks_total == 0)); then
-  echo "Cannot determine usage of $store: filesystem has no blocks" >&2
-  exit 1
-fi
-
-blocks_used=$((blocks_total - blocks_free))
-usage=$((blocks_used * 100 / blocks_total))
-
+# The listener is still offline. A failed check prevents it from taking a job.
+cd /
+measure_usage
 if ((usage < threshold)); then
-  echo "$store usage is $usage%, below threshold $threshold%; skipping Nix garbage collection"
+  echo "$store filesystem is $usage% used, below $threshold%. Skipping Nix GC."
   exit 0
 fi
 
-echo "$store usage is $usage%, at or above threshold $threshold%; running Nix garbage collection"
+echo "$store filesystem is $usage% used, at or above $threshold%. Running Nix GC."
 "$gc_command"
+measure_usage
+echo "$store filesystem is $usage% used after Nix GC."
+if ((usage >= threshold)); then
+  echo "Usage remains at or above $threshold%. Check retained data and GC roots." >&2
+fi

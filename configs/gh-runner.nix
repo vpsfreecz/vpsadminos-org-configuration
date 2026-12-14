@@ -7,32 +7,22 @@
 let
   runnerUser = config.services.github-runners.runner.user;
   runnerGroup = config.services.github-runners.runner.group;
-  runnerRuntimeDirectory = "/run/github-runner/runner";
-  gcCoordinationDirectory = "/run/github-runner-nix-gc";
-  gcLockFile = "${gcCoordinationDirectory}/lock";
-  jobActiveFile = "${runnerRuntimeDirectory}/job-active";
   testStateCache = "github-runner-test-state";
   # OsVm and livepatch profiles construct Unix socket names below this path.
   testStateRoot = "/ci";
-  githubRunnerJobStarted = pkgs.writeShellScript "github-runner-job-started.sh" ''
-    exec ${pkgs.bash}/bin/bash ${./gh-runner/job-started.bash} \
-      ${lib.escapeShellArg gcLockFile} \
-      ${lib.escapeShellArg jobActiveFile}
-  '';
-  githubRunnerJobCompleted = pkgs.writeShellScript "github-runner-job-completed.sh" ''
-    exec ${pkgs.bash}/bin/bash ${./gh-runner/job-completed.bash} \
-      ${lib.escapeShellArg gcLockFile} \
-      ${lib.escapeShellArg jobActiveFile}
-  '';
-  githubRunnerNixGc = pkgs.writeShellScript "github-runner-nix-gc" ''
-    exec ${pkgs.bash}/bin/bash ${./gh-runner/nix-gc.bash} \
-      ${lib.escapeShellArg gcLockFile} \
-      ${lib.escapeShellArg jobActiveFile} \
-      ${lib.escapeShellArg runnerUser} \
-      ${config.nix.package.out}/bin/nix-collect-garbage \
-      /nix/store \
-      75
-  '';
+  gcThreshold = 60;
+  # Keep the privileged collector independent of the runner's HOME and PATH.
+  checkStore = lib.concatStringsSep " " [
+    "+${pkgs.coreutils}/bin/env"
+    "-i"
+    "HOME=/root"
+    "PATH=${pkgs.coreutils}/bin"
+    "${pkgs.bash}/bin/bash"
+    "${./gh-runner/nix-gc.bash}"
+    "/nix/store"
+    (toString gcThreshold)
+    "${config.nix.package.out}/bin/nix-collect-garbage"
+  ];
 in
 {
   nix.settings = {
@@ -40,30 +30,8 @@ in
     trusted-public-keys = [ "cache.vpsadminos.org:wpIJlNZQIhS+0gFf1U3MC9sLZdLW3sh5qakOWGDoDrE=" ];
   };
 
-  systemd.services.github-runner-nix-gc = {
-    description = "GitHub runner conditional Nix garbage collection";
-    path = with pkgs; [
-      coreutils
-      procps
-      util-linux
-    ];
-    script = "exec ${githubRunnerNixGc}";
-    serviceConfig.Type = "oneshot";
-  };
-
-  systemd.timers.github-runner-nix-gc = {
-    wantedBy = [ "timers.target" ];
-    timerConfig = {
-      OnCalendar = "*:0/10";
-      RandomizedDelaySec = "2min";
-      Persistent = true;
-    };
-  };
-
   systemd.tmpfiles.rules = [
     "d /nix/var/nix/gcroots/per-user/${runnerUser} 0755 ${runnerUser} ${runnerGroup} -"
-    "d ${gcCoordinationDirectory} 0770 root ${runnerGroup} -"
-    "f ${gcLockFile} 0660 ${runnerUser} ${runnerGroup} -"
   ];
 
   networking.firewall.extraCommands = ''
@@ -78,8 +46,6 @@ in
     runnerGroup = "vpsAdminOS runners";
     extraEnvironment = {
       TEST_STATE_ROOT = testStateRoot;
-      ACTIONS_RUNNER_HOOK_JOB_STARTED = githubRunnerJobStarted;
-      ACTIONS_RUNNER_HOOK_JOB_COMPLETED = githubRunnerJobCompleted;
     };
     extraPackages = with pkgs; [
       gnumake
@@ -94,12 +60,15 @@ in
       ExecStart = lib.mkForce "${config.services.github-runners.runner.package}/bin/Runner.Listener run --startuptype service --once";
       ExecStartPre = lib.mkBefore [
         # The stock token-preparation step creates .current-token later, so
-        # this first check must run outside its required mount namespace.
+        # these checks must run outside its required mount namespace.
         "+${pkgs.bash}/bin/bash ${./gh-runner/check-cgroup.bash} %n"
+        checkStore
       ];
       Restart = lib.mkForce "always";
       RestartSec = "5s";
       KillMode = "control-group";
+      # Collecting a large store can take longer than the host's 15 minute default.
+      TimeoutStartSec = "45min";
       TimeoutStopSec = "30s";
       # The shared test-state actions retain unpublished evidence on disk.
       CacheDirectory = testStateCache;
@@ -110,7 +79,6 @@ in
       PrivateDevices = false;
       ReadWritePaths = [
         "/nix/var/nix/gcroots/per-user/${runnerUser}"
-        gcLockFile
       ];
 
       # Permissions for virtiofsd
